@@ -206,7 +206,6 @@
       }
 
       .result {
-        overflow: hidden;
         background: var(--surface);
         border: 1px solid var(--line-strong);
         border-radius: 8px;
@@ -217,6 +216,9 @@
       }
 
       .result-toolbar {
+        position: sticky;
+        z-index: 10;
+        top: 0;
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
         align-items: center;
@@ -225,6 +227,8 @@
         padding: 8px 10px 8px 14px;
         background: var(--surface);
         border-bottom: 1px solid var(--line);
+        border-radius: 8px 8px 0 0;
+        box-shadow: 0 5px 14px rgba(23, 32, 29, 0.06);
       }
 
       .view-tabs {
@@ -302,8 +306,7 @@
       .table-frame {
         position: relative;
         min-height: 330px;
-        max-height: 620px;
-        overflow: auto;
+        overflow-x: auto;
       }
 
       .json-frame {
@@ -471,6 +474,42 @@
         color: var(--danger);
       }
 
+      .to-top-button {
+        position: fixed;
+        z-index: 20;
+        bottom: 20px;
+        left: 20px;
+        display: grid;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        place-items: center;
+        color: var(--surface);
+        background: var(--ink);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 50%;
+        box-shadow: 0 8px 24px rgba(23, 32, 29, 0.2);
+        font-family: var(--mono);
+        font-size: 18px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(10px);
+        transition:
+          opacity 150ms ease,
+          transform 150ms ease,
+          background 120ms ease;
+      }
+
+      .to-top-button:hover {
+        background: var(--accent);
+      }
+
+      .to-top-button.is-visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+
       .sr-only {
         position: absolute;
         width: 1px;
@@ -554,6 +593,13 @@
 
         .result-status {
           white-space: normal;
+        }
+
+        .to-top-button {
+          bottom: 14px;
+          left: 14px;
+          width: 44px;
+          height: 44px;
         }
       }
 
@@ -689,6 +735,18 @@
       </section>
     </main>
 
+    <button
+      class="to-top-button"
+      id="toTopButton"
+      type="button"
+      aria-label="맨 위로 이동"
+      aria-hidden="true"
+      tabindex="-1"
+      title="맨 위로"
+    >
+      ↑
+    </button>
+
     <script>
       (() => {
         "use strict";
@@ -713,11 +771,13 @@
         const tableHead = document.querySelector("#tableHead");
         const tableBody = document.querySelector("#tableBody");
         const tableEmpty = document.querySelector("#tableEmpty");
+        const toTopButton = document.querySelector("#toTopButton");
 
         const tabs = [jsonTab, tableTab];
         let currentJson = "";
         let conversionTimer;
         let copyResetTimer;
+        let scrollTicking = false;
 
         function hasMeaningfulRow(row) {
           return row.length > 1 || row.some((cell) => cell.trim() !== "");
@@ -1169,6 +1229,31 @@
           setStatus("converted-data.json을 다운로드했습니다.", "success");
         }
 
+        function updateToTopButton() {
+          const isVisible = window.scrollY > 320;
+          toTopButton.classList.toggle("is-visible", isVisible);
+          toTopButton.setAttribute("aria-hidden", String(!isVisible));
+          toTopButton.tabIndex = isVisible ? 0 : -1;
+          scrollTicking = false;
+        }
+
+        function handleWindowScroll() {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          window.requestAnimationFrame(updateToTopButton);
+        }
+
+        function scrollToTop() {
+          const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+          ).matches;
+
+          window.scrollTo({
+            top: 0,
+            behavior: reduceMotion ? "auto" : "smooth",
+          });
+        }
+
         [headerInput, bodyInput].forEach((input) => {
           input.addEventListener("input", scheduleConversion);
         });
@@ -1180,9 +1265,12 @@
 
         copyButton.addEventListener("click", copyResult);
         downloadButton.addEventListener("click", downloadResult);
+        toTopButton.addEventListener("click", scrollToTop);
+        window.addEventListener("scroll", handleWindowScroll, { passive: true });
 
         updateInputMeta();
         convertInputs();
+        updateToTopButton();
       })();
     </script>
   </body>
